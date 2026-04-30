@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { PRODUCTS } from '@/data/products';
+import { Product, PRODUCTS } from '@/data/products';
 import { REVIEWS } from '@/data/reviews';
 import { PROMO_CODES, CURRENCIES, LOOKBOOK, SIZE_QUIZ, SIZES_TABLE, CATEGORIES, SORT_OPTIONS, IG_POSTS, COLLECTIONS, OUTFIT_PIECES } from '@/data/constants';
-import { avgRating } from '@/lib/utils';
+import { avgRating, getDefaultColor, getDefaultSize, getSelectedColor } from '@/lib/utils';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import CollectionVisual from '@/components/visuals/CollectionVisual';
 import LookbookVisual from '@/components/visuals/LookbookVisual';
@@ -43,6 +43,7 @@ export default function Home() {
   const [wishlist, setWishlist] = useState<any[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<any[]>([]);
   const [selSize, setSelSize] = useState<string | null>(null);
+  const [selColor, setSelColor] = useState<string | null>(null);
   const [toasts, setToasts] = useState<any[]>([]);
   const [userReviews, setUserReviews] = useState<Record<number, any[]>>({});
 
@@ -54,6 +55,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [stickyProduct, setStickyProduct] = useState<any>(null);
   const [stickySel, setStickySel] = useState<string | null>(null);
+  const [stickyColor, setStickyColor] = useState<string | null>(null);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewDraft, setReviewDraft] = useState({ rating: 0, text: "", author: "", height: "" });
   const [hoverStar, setHoverStar] = useState(0);
@@ -122,13 +124,29 @@ export default function Home() {
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3200);
   }, []);
 
+  const selectQuickSize = useCallback((product: Product | null, size: string) => {
+    setSelSize(size);
+    setSelColor(product ? getDefaultColor(product, size)?.name || null : null);
+  }, []);
+
+  const selectStickySize = useCallback((product: Product, size: string) => {
+    setStickySel(size);
+    setStickyColor(getDefaultColor(product, size)?.name || null);
+  }, []);
+
   // Cart
-  const addToCart = useCallback((p: any, size: string | null = null) => {
-    const k = `${p.id}-${size || "M"}`;
+  const addToCart = useCallback((p: Product, size: string | null = null, color: string | null = null) => {
+    const selectedSize = size || getDefaultSize(p);
+    const selectedColor = getSelectedColor(p, selectedSize, color);
+    if (!selectedColor || selectedColor.stock === 0) {
+      toast("Please choose an in-stock color");
+      return;
+    }
+    const k = `${p.id}-${selectedSize}-${selectedColor.name}`;
     setCartItems(prev => {
       const ex = prev.find(i => i._k === k);
       if (ex) return prev.map(i => i._k === k ? { ...i, qty: i.qty + 1 } : i);
-      return [...prev, { ...p, _k: k, size: size || "M", qty: 1 }];
+      return [...prev, { ...p, _k: k, size: selectedSize, color: selectedColor.name, colorValue: selectedColor.value, images: selectedColor.images, qty: 1 }];
     });
     toast(`✦ ${p.name} added to cart`);
     setCartOpen(true);
@@ -277,7 +295,7 @@ export default function Home() {
               {searchResults.length === 0
                 ? <div style={{ fontFamily: "var(--font-d)", fontStyle: "italic", fontSize: "20px", color: "var(--text-dim)", padding: "20px 0" }}>No pieces found — try a category or style</div>
                 : searchResults.map((p, i) => (
-                  <div key={p.id} className="search-result" onClick={() => { setSearchOpen(false); setSearchQuery(""); setQuickView(p); trackView(p); }}>
+                  <div key={p.id} className="search-result" onClick={() => { setSearchOpen(false); setSearchQuery(""); setQuickView(p); setSelSize(null); setSelColor(null); trackView(p); }}>
                     <div className="search-result-img"><ProductVisual product={p} index={p.id - 1} /></div>
                     <div style={{ flex: 1 }}>
                       <div className="search-result-name">{p.name}</div>
@@ -308,13 +326,28 @@ export default function Home() {
         {stickyProduct && (
           <div className="sticky-sizes">
             {stickyProduct.sizes.map((s: string) => (
-              <button key={s} className={`sticky-sz${stickySel === s ? " act" : ""}`} onClick={() => setStickySel(s)}>{s}</button>
+              <button key={s} className={`sticky-sz${stickySel === s ? " act" : ""}`} onClick={() => selectStickySize(stickyProduct, s)}>{s}</button>
+            ))}
+          </div>
+        )}
+        {stickyProduct && stickySel && (
+          <div className="sticky-sizes">
+            {stickyProduct.variants[stickySel].map((color: any) => (
+              <button
+                key={color.name}
+                className={`color-swatch small${stickyColor === color.name ? " act" : ""}`}
+                disabled={color.stock === 0}
+                title={color.name}
+                onClick={() => setStickyColor(color.name)}
+              >
+                <span style={{ background: color.value }} />
+              </button>
             ))}
           </div>
         )}
         <div className="sticky-right">
           {stickyProduct && (
-            <button className="btn-p" style={{ padding: "12px 32px" }} onClick={() => addToCart(stickyProduct, stickySel)}>
+            <button className="btn-p" style={{ padding: "12px 32px" }} onClick={() => addToCart(stickyProduct, stickySel, stickyColor)}>
               Add to Cart
             </button>
           )}
@@ -388,7 +421,9 @@ export default function Home() {
         onClose={() => setQuickView(null)}
         product={quickView}
         selSize={selSize}
-        onSizeSelect={setSelSize}
+        selColor={selColor}
+        onSizeSelect={(size) => selectQuickSize(quickView, size)}
+        onColorSelect={setSelColor}
         onAddToCart={addToCart}
         onToggleWishlist={toggleWishlist}
         inWishlist={quickView ? inWL(quickView.id) : false}
@@ -460,7 +495,7 @@ export default function Home() {
                 inWishlist={inWL(p.id)}
                 onToggleWishlist={toggleWishlist}
                 onAddToCart={addToCart}
-                onQuickView={(p) => { setQuickView(p); setSelSize(null); trackView(p); }}
+                onQuickView={(p) => { setQuickView(p); setSelSize(null); setSelColor(null); trackView(p); }}
                 allReviews={allReviews}
               />
             ))}
@@ -480,7 +515,7 @@ export default function Home() {
           </div>
           <div className="rv-scroll">
             {recentlyViewed.map((p, i) => (
-              <div key={p.id} className="rv-card" onClick={() => { setQuickView(p); setSelSize(null); }}>
+              <div key={p.id} className="rv-card" onClick={() => { setQuickView(p); setSelSize(null); setSelColor(null); }}>
                 <div className="rv-img">
                   <div className="pi" style={{ position: "absolute", inset: 0 }}><ProductVisual product={p} index={p.id - 1} /></div>
                 </div>

@@ -1,7 +1,7 @@
 import { Product } from '@/data/products';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import Stars from '@/components/visuals/Stars';
-import { avgRating, getStockStatus } from '@/lib/utils';
+import { avgRating, getColorsForSize, getSelectedColor, getStockStatus, stockLevel } from '@/lib/utils';
 
 interface QuickViewProps {
   isOpen: boolean;
@@ -9,7 +9,9 @@ interface QuickViewProps {
   product: Product | null;
   selSize: string | null;
   onSizeSelect: (size: string) => void;
-  onAddToCart: (product: Product, size: string | null) => void;
+  selColor: string | null;
+  onColorSelect: (color: string) => void;
+  onAddToCart: (product: Product, size: string | null, color: string | null) => void;
   onToggleWishlist: (product: Product) => void;
   inWishlist: boolean;
   allReviews: (id: number) => any[];
@@ -30,6 +32,8 @@ export default function QuickView({
   product,
   selSize,
   onSizeSelect,
+  selColor,
+  onColorSelect,
   onAddToCart,
   onToggleWishlist,
   inWishlist,
@@ -45,12 +49,14 @@ export default function QuickView({
   fmt
 }: QuickViewProps) {
   if (!product) return null;
+  const selectedColor = getSelectedColor(product, selSize, selColor);
+  const colors = getColorsForSize(product, selSize);
 
   return (
     <div className={`mo${isOpen ? " open" : ""}`} onClick={onClose}>
       <div className="mb" onClick={e => e.stopPropagation()}>
         <button className="mc" onClick={onClose}>✕</button>
-        <div className="mv"><ProductVisual product={product} index={product.id - 1}/></div>
+        <div className="mv"><ProductVisual product={product} index={product.id - 1} color={selectedColor?.value} colorName={selectedColor?.name}/></div>
         <div>
           <div className="mi">
             <div className="mi-tag">{product.category}</div>
@@ -70,12 +76,31 @@ export default function QuickView({
               <div className="mi-slbl">Select Size</div>
               <div className="mi-sizes">
                 {product.sizes.map(s => {
-                  const qty = product.stock?.[s] ?? 5;
+                  const qty = stockLevel(product, s) ?? 0;
                   return <button key={s} className={`msb${selSize === s ? " sa" : ""}`} disabled={qty === 0} onClick={() => onSizeSelect(s)}>{s}</button>;
                 })}
               </div>
+              {selSize && colors.length > 0 && (
+                <>
+                  <div className="mi-slbl" style={{marginTop:"14px"}}>Select Color</div>
+                  <div className="mi-colors">
+                    {colors.map(color => (
+                      <button
+                        key={color.name}
+                        className={`color-swatch${selectedColor?.name === color.name ? " act" : ""}`}
+                        disabled={color.stock === 0}
+                        title={color.name}
+                        onClick={() => onColorSelect(color.name)}
+                      >
+                        <span style={{background:color.value}}/>
+                      </button>
+                    ))}
+                  </div>
+                  {selectedColor && <div className="mi-color-name">{selectedColor.name} · {selectedColor.images.length} images</div>}
+                </>
+              )}
               {selSize && (() => {
-                const st = getStockStatus(product, selSize);
+                const st = getStockStatus(product, selSize, selectedColor?.name);
                 return st ? (
                   <div className="stock-row">
                     <div className={`stock-dot ${st.cls}`}/>
@@ -85,7 +110,8 @@ export default function QuickView({
               })()}
             </div>
             <button className="btn-p" style={{justifyContent:"center"}}
-              onClick={() => { onAddToCart(product, selSize); onClose(); }}>
+              disabled={!selectedColor || selectedColor.stock === 0}
+              onClick={() => { onAddToCart(product, selSize, selectedColor?.name || null); onClose(); }}>
               Add to Cart — {fmt(product.price)}
             </button>
             <button style={{background:"none",border:"none",cursor:"none",color:"var(--text-dim)",fontSize:"12px",letterSpacing:".1em"}}

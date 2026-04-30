@@ -6,6 +6,9 @@ interface CartItem {
   name: string;
   price: number;
   size: string;
+  color: string;
+  colorValue?: string;
+  images?: string[];
   qty: number;
 }
 
@@ -28,7 +31,6 @@ export default function Cart({
   onClose,
   cartItems,
   cartTotal,
-  cartSubtotal,
   discountAmt,
   appliedPromo,
   promoCode,
@@ -42,17 +44,18 @@ export default function Cart({
       <div className={`dr${isOpen ? " open" : ""}`}>
         <div className="dr-h">
           <h2 className="dr-ttl">Your Wardrobe</h2>
-          <button className="dr-cl" onClick={onClose}>✕</button>
+          <button className="dr-cl" onClick={onClose}>x</button>
         </div>
         {cartItems.length === 0
           ? <div className="dr-empty">Your cart is beautifully empty</div>
           : <>
             {cartItems.map((item, i) => (
               <div key={item._k} className="dr-item">
-                <div className="dr-img"><ProductVisual product={item} index={i}/></div>
+                <div className="dr-img"><ProductVisual product={item} index={i} color={item.colorValue} colorName={item.color}/></div>
                 <div>
                   <div className="dr-iname">{item.name}</div>
-                  <div className="dr-imeta">Size {item.size} · Qty {item.qty}</div>
+                  <div className="dr-imeta">Size {item.size} / {item.color} / Qty {item.qty}</div>
+                  {item.images && <div className="dr-imeta">{item.images.length} color images</div>}
                   <div className="dr-iprice">{fmt(item.price * item.qty)}</div>
                 </div>
               </div>
@@ -67,7 +70,7 @@ export default function Cart({
             {appliedPromo && (
               <div className="cart-discount">
                 <span>Promo: {appliedPromo.code} ({appliedPromo.pct}% off)</span>
-                <span>−{fmt(discountAmt)}</span>
+                <span>-{fmt(discountAmt)}</span>
               </div>
             )}
             <div className="cart-tot">

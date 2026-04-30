@@ -4,6 +4,41 @@ This document is the roadmap for building the backend API for the ALTITUDE e-com
 
 The goal is to replace the current local TypeScript frontend data with a real ASP.NET Core Web API backend using .NET 8, SQL Server, Entity Framework Core, JWT authentication, Swagger, and a clean layered architecture.
 
+## Repository Plan
+
+The frontend has already been pushed to GitHub as:
+
+```text
+altitude_site
+```
+
+The backend should be built in a separate folder and later pushed to its own GitHub repository.
+
+Recommended repository names:
+
+```text
+altitude_site       # Existing Next.js customer frontend
+altitude_api        # New ASP.NET Core backend API
+altitude_admin      # Future admin dashboard frontend
+```
+
+This separation is a good professional setup because each project has a clear job:
+
+- `altitude_site`: customer-facing storefront.
+- `altitude_api`: backend API, database, authentication, business logic.
+- `altitude_admin`: future dashboard for admins to manage products, orders, customers, reviews, and promo codes.
+
+The backend folder can be created beside the frontend folder, for example:
+
+```text
+D:\DUMB\
+  altitude_site\
+  altitude_api\
+  altitude_admin\
+```
+
+The backend should not be created inside the frontend repo if the goal is to publish it as a separate GitHub repository.
+
 ## 1. Project Understanding
 
 ALTITUDE is a premium e-commerce platform for tall women. The store sells clothes designed for women around 173 cm and above.
@@ -23,6 +58,9 @@ The backend will be responsible for:
 - Returning consistent API responses to the frontend.
 - Using SQL Server as the database.
 - Using Entity Framework Core to read and write database data.
+- Exposing two Swagger/OpenAPI documents:
+  - Client API documentation
+  - Admin API documentation
 
 The high-level request flow will look like this:
 
@@ -273,6 +311,24 @@ This makes the frontend easier to build because it can expect the same response 
 
 ## 7. API Endpoint List
 
+Swagger should be split into two documents:
+
+```text
+Client API Swagger: /swagger/client/swagger.json
+Admin API Swagger:  /swagger/admin/swagger.json
+```
+
+In the Swagger UI, we should be able to switch between:
+
+```text
+ALTITUDE Client API
+ALTITUDE Admin API
+```
+
+Client Swagger should include customer-facing endpoints only.
+
+Admin Swagger should include admin-only management endpoints only.
+
 ### Authentication
 
 ```text
@@ -285,15 +341,27 @@ GET    /api/auth/me
 
 ```text
 GET    /api/users/me
+```
+
+Admin users:
+
+```text
 GET    /api/admin/users
 GET    /api/admin/users/{id}
 ```
 
 ### Products
 
+Client products:
+
 ```text
 GET    /api/products
 GET    /api/products/{id}
+```
+
+Admin products:
+
+```text
 POST   /api/admin/products
 PUT    /api/admin/products/{id}
 DELETE /api/admin/products/{id}
@@ -331,8 +399,15 @@ Supported product filters:
 
 ### Categories
 
+Client categories:
+
 ```text
 GET    /api/categories
+```
+
+Admin categories:
+
+```text
 POST   /api/admin/categories
 PUT    /api/admin/categories/{id}
 DELETE /api/admin/categories/{id}
@@ -359,18 +434,32 @@ DELETE /api/wishlist/items/{productId}
 
 ### Reviews
 
+Client reviews:
+
 ```text
 GET    /api/products/{productId}/reviews
 POST   /api/products/{productId}/reviews
+```
+
+Admin reviews:
+
+```text
 DELETE /api/admin/reviews/{reviewId}
 ```
 
 ### Orders
 
+Client orders:
+
 ```text
 POST   /api/orders
 GET    /api/orders
 GET    /api/orders/{id}
+```
+
+Admin orders:
+
+```text
 GET    /api/admin/orders
 PUT    /api/admin/orders/{id}/status
 ```
@@ -386,8 +475,15 @@ DELETE /api/admin/promo-codes/{id}
 
 ### Size Guide
 
+Client size guide:
+
 ```text
 GET    /api/size-guide
+```
+
+Admin size guide:
+
+```text
 POST   /api/admin/size-guide
 PUT    /api/admin/size-guide/{id}
 DELETE /api/admin/size-guide/{id}
@@ -395,9 +491,16 @@ DELETE /api/admin/size-guide/{id}
 
 ### Size Quiz
 
+Client size quiz:
+
 ```text
 GET    /api/size-quiz/questions
 POST   /api/size-quiz/submit
+```
+
+Admin size quiz:
+
+```text
 POST   /api/admin/size-quiz/questions
 PUT    /api/admin/size-quiz/questions/{id}
 DELETE /api/admin/size-quiz/questions/{id}
@@ -405,9 +508,16 @@ DELETE /api/admin/size-quiz/questions/{id}
 
 ### Collections
 
+Client collections:
+
 ```text
 GET    /api/collections
 GET    /api/collections/{id}
+```
+
+Admin collections:
+
+```text
 POST   /api/admin/collections
 PUT    /api/admin/collections/{id}
 DELETE /api/admin/collections/{id}
@@ -415,9 +525,16 @@ DELETE /api/admin/collections/{id}
 
 ### Lookbook
 
+Client lookbook:
+
 ```text
 GET    /api/lookbook
 GET    /api/lookbook/{id}
+```
+
+Admin lookbook:
+
+```text
 POST   /api/admin/lookbook
 PUT    /api/admin/lookbook/{id}
 DELETE /api/admin/lookbook/{id}
@@ -443,6 +560,9 @@ src/
         AdminProductsController.cs
         AdminOrdersController.cs
         AdminCategoriesController.cs
+        AdminPromoCodesController.cs
+        AdminSizeGuideController.cs
+        AdminSizeQuizController.cs
     Middleware/
       ExceptionHandlingMiddleware.cs
     Program.cs
@@ -528,6 +648,7 @@ It contains:
 - Program.cs
 - API configuration
 - Swagger configuration
+- Separate Swagger documents for Client and Admin APIs
 - Authentication setup
 
 Controllers should stay simple. They receive requests, call services, and return responses.
@@ -598,9 +719,10 @@ We will build the backend in this order:
 19. Build order APIs.
 20. Build size guide and quiz APIs.
 21. Add Swagger JWT support.
-22. Test APIs with Swagger.
-23. Test APIs with Postman.
-24. Connect the frontend to the backend.
+22. Add separate Swagger documents for Client and Admin APIs.
+23. Test APIs with Swagger.
+24. Test APIs with Postman.
+25. Connect the frontend to the backend.
 
 ## 11. Recommended MVP Build Order
 
@@ -679,3 +801,110 @@ The implementation will follow these steps:
 12. Add Swagger documentation and example requests/responses.
 13. Show how to test all APIs using Postman.
 
+## 14. Swagger Documentation Plan
+
+The backend should have two Swagger documents.
+
+### Client Swagger
+
+This is for customer-facing features used by the Next.js storefront.
+
+It should include:
+
+- Authentication
+- Product browsing
+- Category browsing
+- Cart
+- Wishlist
+- Reviews
+- Orders
+- Size guide
+- Size quiz
+- Collections
+- Lookbook
+
+Swagger document name:
+
+```text
+client
+```
+
+Swagger title:
+
+```text
+ALTITUDE Client API
+```
+
+### Admin Swagger
+
+This is for admin-only management features used later by the admin dashboard.
+
+It should include:
+
+- Admin product management
+- Admin stock management
+- Admin category management
+- Admin promo code management
+- Admin order management
+- Admin customer viewing
+- Admin review moderation
+- Admin size guide management
+- Admin size quiz management
+- Admin collection management
+- Admin lookbook management
+
+Swagger document name:
+
+```text
+admin
+```
+
+Swagger title:
+
+```text
+ALTITUDE Admin API
+```
+
+### How We Will Split Swagger
+
+In ASP.NET Core, we can use Swagger document names and controller grouping.
+
+Each controller will specify its API group:
+
+```csharp
+[ApiExplorerSettings(GroupName = "client")]
+```
+
+or:
+
+```csharp
+[ApiExplorerSettings(GroupName = "admin")]
+```
+
+Then Swagger will be configured in `Program.cs` with two documents:
+
+```csharp
+options.SwaggerDoc("client", new OpenApiInfo
+{
+    Title = "ALTITUDE Client API",
+    Version = "v1"
+});
+
+options.SwaggerDoc("admin", new OpenApiInfo
+{
+    Title = "ALTITUDE Admin API",
+    Version = "v1"
+});
+```
+
+The Swagger UI will show both documents:
+
+```csharp
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/swagger/client/swagger.json", "ALTITUDE Client API");
+    options.SwaggerEndpoint("/swagger/admin/swagger.json", "ALTITUDE Admin API");
+});
+```
+
+This allows you to switch between Client and Admin documentation from the Swagger UI dropdown.

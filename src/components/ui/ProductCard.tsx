@@ -1,7 +1,7 @@
 import { Product } from '@/data/products';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import Stars from '@/components/visuals/Stars';
-import { avgRating } from '@/lib/utils';
+import { avgRating, getDefaultColor, stockLevel } from '@/lib/utils';
 
 interface ProductCardProps {
   product: Product;
@@ -23,11 +23,13 @@ export default function ProductCard({
   allReviews 
 }: ProductCardProps) {
   const rating = avgRating(product.id);
+  const previewSize = product.sizes[0] || null;
+  const previewColor = getDefaultColor(product, previewSize);
 
   return (
     <div className={`pc au d${(index % 4) + 1}`}>
       <div className="piw">
-        <div className="pi"><ProductVisual product={product} index={product.id - 1}/></div>
+        <div className="pi"><ProductVisual product={product} index={product.id - 1} color={previewColor?.value} colorName={previewColor?.name}/></div>
         {product.badge && <span className="pbadge">{product.badge}</span>}
         <button className={`bwl${inWishlist ? " wact" : ""}`} onClick={() => onToggleWishlist(product)}>
           {inWishlist ? "♥" : "♡"}
@@ -49,9 +51,10 @@ export default function ProductCard({
         </div>
       </div>
       {(() => {
-        const totalStock = Object.values(product.stock || {}).reduce((s, v) => s + v, 0);
-        const lowSizes = Object.entries(product.stock || {}).filter(([, v]) => v > 0 && v <= 3).map(([k]) => k);
-        const outSizes = Object.entries(product.stock || {}).filter(([, v]) => v === 0).map(([k]) => k);
+        const sizeStock = product.sizes.map(size => ({ size, stock: stockLevel(product, size) ?? 0 }));
+        const totalStock = sizeStock.reduce((sum, item) => sum + item.stock, 0);
+        const lowSizes = sizeStock.filter(item => item.stock > 0 && item.stock <= 3).map(item => item.size);
+        const outSizes = sizeStock.filter(item => item.stock === 0).map(item => item.size);
         if (lowSizes.length > 0) return (
           <div className="stock-row">
             <div className="stock-dot low"/>
