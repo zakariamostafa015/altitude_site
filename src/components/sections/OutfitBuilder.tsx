@@ -1,4 +1,4 @@
-import { Product } from '@/data/products';
+import { Product, PRODUCTS } from '@/data/products';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import { OUTFIT_PIECES } from '@/data/constants';
 
@@ -22,6 +22,16 @@ export default function OutfitBuilder({
   fmt
 }: OutfitBuilderProps) {
   const outfitTotal = Object.values(outfit).filter(Boolean).reduce((s, p) => s + (p?.price || 0), 0);
+  const tabSlot: Record<string, keyof typeof outfit> = {
+    Tops: "top",
+    Bottoms: "bottom",
+    Layers: "layer",
+    Dresses: "bottom",
+  };
+  const activeSlot = tabSlot[outfitTab] || "top";
+  const activeProducts = OUTFIT_PIECES[outfitTab as keyof typeof OUTFIT_PIECES]
+    .map(pid => PRODUCTS.find(product => product.id === pid))
+    .filter((product): product is Product => Boolean(product));
 
   return (
     <section className="sec" id="outfit-builder" style={{background:"var(--black)"}}>
@@ -68,13 +78,38 @@ export default function OutfitBuilder({
             ))}
           </div>
           <div className="ob-pg">
-            {OUTFIT_PIECES[outfitTab as keyof typeof OUTFIT_PIECES].map((pid) => {
-              const product = (OUTFIT_PIECES.Tops as any[]).find((p: any) => p === pid) || 
-                             (OUTFIT_PIECES.Bottoms as any[]).find((p: any) => p === pid) ||
-                             (OUTFIT_PIECES.Layers as any[]).find((p: any) => p === pid) ||
-                             (OUTFIT_PIECES.Dresses as any[]).find((p: any) => p === pid);
-              // This is a simplified version - in real app you'd fetch the actual product
-              return null;
+            {activeProducts.map((product, index) => {
+              const selected = outfit[activeSlot]?.id === product.id;
+              const previewColor = product.variants[product.sizes[0]]?.[0];
+
+              return (
+                <button
+                  key={product.id}
+                  className={`ob-pc${selected ? " selected" : ""}`}
+                  onClick={() => onAddToOutfit(product, outfitTab)}
+                >
+                  <div className="ob-pv">
+                    <ProductVisual
+                      product={product}
+                      index={product.id - 1}
+                      color={previewColor?.value}
+                      colorName={previewColor?.name}
+                    />
+                    {product.badge && <span className="ob-badge">{product.badge}</span>}
+                  </div>
+                  <div className="ob-pmeta">
+                    <div>
+                      <div className="ob-pname">{product.name}</div>
+                      <div className="ob-pcat">{product.category}</div>
+                    </div>
+                    <div className="ob-pprice">{fmt(product.price)}</div>
+                  </div>
+                  <div className="ob-pfoot">
+                    <span>{selected ? "Selected" : `Choose ${index + 1}`}</span>
+                    <span>{product.sizes.slice(0, 3).join(" / ")}</span>
+                  </div>
+                </button>
+              );
             })}
           </div>
         </div>
