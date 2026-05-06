@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Product } from '@/data/products';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import Stars from '@/components/visuals/Stars';
@@ -11,6 +12,7 @@ interface ProductCardProps {
   onAddToCart: (product: Product) => void;
   onQuickView: (product: Product) => void;
   allReviews: (id: number) => any[];
+  fitMessage?: string;
 }
 
 export default function ProductCard({ 
@@ -20,7 +22,8 @@ export default function ProductCard({
   onToggleWishlist, 
   onAddToCart, 
   onQuickView,
-  allReviews 
+  allReviews,
+  fitMessage,
 }: ProductCardProps) {
   const rating = avgRating(product.id);
   const previewSize = product.sizes[0] || null;
@@ -29,17 +32,19 @@ export default function ProductCard({
   return (
     <div className={`pc au d${(index % 4) + 1}`}>
       <div className="piw">
-        <div className="pi"><ProductVisual product={product} index={product.id - 1} color={previewColor?.value} colorName={previewColor?.name}/></div>
+        <Link href={`/products/${product.slug}`} className="pi" aria-label={`View ${product.name}`}>
+          <ProductVisual product={product} index={product.id - 1} color={previewColor?.value} colorName={previewColor?.name}/>
+        </Link>
         {product.badge && <span className="pbadge">{product.badge}</span>}
         <button className={`bwl${inWishlist ? " wact" : ""}`} onClick={() => onToggleWishlist(product)}>
           {inWishlist ? "♥" : "♡"}
         </button>
         <div className="pacts">
-          <button className="bac" onClick={() => onAddToCart(product)}>Add to Cart</button>
+          <button className="bac" onClick={() => onQuickView(product)}>Choose Size & Color</button>
           <button className="bqv" onClick={() => onQuickView(product)}>⤢</button>
         </div>
       </div>
-      <div className="pname">{product.name}</div>
+      <Link href={`/products/${product.slug}`} className="pname" style={{display:"block",textDecoration:"none",color:"inherit"}}>{product.name}</Link>
       <div className="pmeta">
         <div>
           {product.oldPrice && <span className="pold">{product.oldPrice}</span>}
@@ -75,6 +80,7 @@ export default function ProductCard({
           <span style={{fontSize:"10px",color:"var(--text-dim)"}}>{rating} ({allReviews(product.id).length})</span>
         </div>
       )}
+      <div className="fit-chip">{fitMessage || product.tallFitTags[0]}</div>
     </div>
   );
 }

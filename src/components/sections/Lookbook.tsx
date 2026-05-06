@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { LookbookItem } from '@/data/constants';
 import { PRODUCTS } from '@/data/products';
 import LookbookVisual from '@/components/visuals/LookbookVisual';
@@ -15,7 +16,7 @@ export default function Lookbook({ lookbook }: LookbookProps) {
       </div>
       <div className="lb-g">
         {lookbook.map((look, i) => (
-          <div key={look.id} className={`lb-c au d${(i % 3) + 1}`}>
+          <Link key={look.id} href={`/lookbook/${look.slug}`} className={`lb-c au d${(i % 3) + 1}`} style={{display:"block",color:"inherit",textDecoration:"none"}}>
             <div className="lb-bg"><LookbookVisual look={look}/></div>
             <div className="lb-ov"/>
             <div className="lb-inf">
@@ -31,7 +32,7 @@ export default function Lookbook({ lookbook }: LookbookProps) {
                 {look.palette.map((c, pi) => <div key={pi} className="pal-d" style={{background:c,border:"1px solid rgba(255,255,255,.1)"}}/>)}
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

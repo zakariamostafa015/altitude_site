@@ -1,3 +1,5 @@
+'use client';
+
 interface StarsProps {
   rating: number;
   size?: number;

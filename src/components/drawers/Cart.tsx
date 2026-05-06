@@ -1,4 +1,5 @@
 import ProductVisual from '@/components/visuals/ProductVisual';
+import Link from 'next/link';
 
 interface CartItem {
   _k: string;
@@ -77,7 +78,7 @@ export default function Cart({
               <span>Total</span>
               <span>{fmt(cartTotal)}</span>
             </div>
-            <button className="btn-p" style={{width:"100%",justifyContent:"center"}}>Checkout</button>
+            <Link href="/checkout" className="btn-p" style={{width:"100%",justifyContent:"center"}} onClick={onClose}>Checkout</Link>
           </>
         }
       </div>

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Product, PRODUCTS } from '@/data/products';
 import { REVIEWS } from '@/data/reviews';
 import { PROMO_CODES, CURRENCIES, LOOKBOOK, SIZE_QUIZ, SIZES_TABLE, CATEGORIES, SORT_OPTIONS, IG_POSTS, COLLECTIONS, OUTFIT_PIECES } from '@/data/constants';
-import { avgRating, getDefaultColor, getDefaultSize, getSelectedColor } from '@/lib/utils';
+import { FitProfile, avgRating, emptyFitProfile, getDefaultColor, getDefaultSize, getFitMessage, getReviewFitSummary, getSelectedColor } from '@/lib/utils';
 import ProductVisual from '@/components/visuals/ProductVisual';
 import CollectionVisual from '@/components/visuals/CollectionVisual';
 import LookbookVisual from '@/components/visuals/LookbookVisual';
@@ -13,6 +13,7 @@ import Stars from '@/components/visuals/Stars';
 import Nav from '@/components/ui/Nav';
 import Hero from '@/components/ui/Hero';
 import ProductCard from '@/components/ui/ProductCard';
+import MyFitPanel from '@/components/ui/MyFitPanel';
 import Cart from '@/components/drawers/Cart';
 import Wishlist from '@/components/drawers/Wishlist';
 import QuickView from '@/components/drawers/QuickView';
@@ -37,6 +38,7 @@ export default function Home() {
   const [quickView, setQuickView] = useState<any>(null);
   const [quizOpen, setQuizOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [fitOpen, setFitOpen] = useState(false);
 
   // Data
   const [cartItems, setCartItems] = useState<any[]>([]);
@@ -46,6 +48,9 @@ export default function Home() {
   const [selColor, setSelColor] = useState<string | null>(null);
   const [toasts, setToasts] = useState<any[]>([]);
   const [userReviews, setUserReviews] = useState<Record<number, any[]>>({});
+  const [storageReady, setStorageReady] = useState(false);
+  const [fitProfile, setFitProfile] = useState<FitProfile | null>(null);
+  const [fitDraft, setFitDraft] = useState<FitProfile>(emptyFitProfile);
 
   // New features state
   const [promoBanner, setPromoBanner] = useState(true);
@@ -57,7 +62,7 @@ export default function Home() {
   const [stickySel, setStickySel] = useState<string | null>(null);
   const [stickyColor, setStickyColor] = useState<string | null>(null);
   const [showReviewForm, setShowReviewForm] = useState(false);
-  const [reviewDraft, setReviewDraft] = useState({ rating: 0, text: "", author: "", height: "" });
+  const [reviewDraft, setReviewDraft] = useState({ rating: 0, text: "", author: "", height: "", sizePurchased: "", fitRating: "True length" });
   const [hoverStar, setHoverStar] = useState(0);
 
   // Quiz
@@ -76,6 +81,54 @@ export default function Home() {
 
   // Loading
   useEffect(() => { const t = setTimeout(() => setLoaded(true), 2400); return () => clearTimeout(t); }, []);
+
+  // Browser persistence
+  useEffect(() => {
+    try {
+      const storedCart = window.localStorage.getItem("altitude-cart");
+      const storedWishlist = window.localStorage.getItem("altitude-wishlist");
+      const storedFit = window.localStorage.getItem("altitude-fit-profile");
+
+      if (storedCart) {
+        const parsed = JSON.parse(storedCart);
+        setCartItems(Array.isArray(parsed) ? parsed : []);
+      }
+
+      if (storedWishlist) {
+        const parsed = JSON.parse(storedWishlist);
+        const ids = Array.isArray(parsed) ? parsed.map((item: any) => typeof item === "number" ? item : item.id) : [];
+        setWishlist(ids.map((id: number) => PRODUCTS.find(product => product.id === id)).filter(Boolean));
+      }
+
+      if (storedFit) {
+        const parsed = JSON.parse(storedFit);
+        setFitProfile(parsed);
+        setFitDraft(parsed);
+      }
+    } catch {
+      window.localStorage.removeItem("altitude-cart");
+      window.localStorage.removeItem("altitude-wishlist");
+      window.localStorage.removeItem("altitude-fit-profile");
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    window.localStorage.setItem("altitude-cart", JSON.stringify(cartItems));
+  }, [cartItems, storageReady]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    window.localStorage.setItem("altitude-wishlist", JSON.stringify(wishlist.map(item => item.id)));
+  }, [wishlist, storageReady]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    if (fitProfile) window.localStorage.setItem("altitude-fit-profile", JSON.stringify(fitProfile));
+    else window.localStorage.removeItem("altitude-fit-profile");
+  }, [fitProfile, storageReady]);
 
   // Scroll
   useEffect(() => {
@@ -183,8 +236,8 @@ export default function Home() {
   const filtered = useMemo(() => PRODUCTS
     .filter(p => activeCategory === "All" || p.category === activeCategory)
     .sort((a, b) => {
-      if (activeSort === "Price: Low–High") return a.price - b.price;
-      if (activeSort === "Price: High–Low") return b.price - a.price;
+      if (activeSort === "Price: Low-High") return a.price - b.price;
+      if (activeSort === "Price: High-Low") return b.price - a.price;
       if (activeSort === "Sale Items") return (b.oldPrice ? 1 : 0) - (a.oldPrice ? 1 : 0);
       if (activeSort === "New Arrivals") return (b.badge === "New" ? 1 : 0) - (a.badge === "New" ? 1 : 0);
       return 0;
@@ -221,6 +274,22 @@ export default function Home() {
   };
   const resetQuiz = () => { setQuizStep(0); setQuizAns({}); setQuizRes(null); };
 
+  const saveFitProfile = () => {
+    if (!fitDraft.heightCm) {
+      toast("Add your height to save My Fit");
+      return;
+    }
+    setFitProfile(fitDraft);
+    setFitOpen(false);
+    toast("My Fit profile saved");
+  };
+
+  const clearFitProfile = () => {
+    setFitProfile(null);
+    setFitDraft(emptyFitProfile);
+    toast("My Fit profile cleared");
+  };
+
   // Outfit
   const addToOutfit = (p: any, tab: string) => {
     const m: Record<string, string> = { Tops: "top", Bottoms: "bottom", Layers: "layer", Dresses: "bottom" };
@@ -232,9 +301,16 @@ export default function Home() {
   const allReviews = (id: number) => [...(REVIEWS[id] || []), ...(userReviews[id] || [])];
   const submitReview = (productId: number) => {
     if (!reviewDraft.text || !reviewDraft.author || !reviewDraft.rating) { toast("Please fill all fields"); return; }
-    const rev = { ...reviewDraft, date: "Apr 2026" };
+    const heightCm = Number((reviewDraft.height || "").replace(/\D/g, "")) || 0;
+    const rev = {
+      ...reviewDraft,
+      heightCm,
+      heightRange: heightCm >= 185 ? "185-190 cm" : heightCm >= 180 ? "180-185 cm" : "173-180 cm",
+      fitNote: reviewDraft.text,
+      date: "Apr 2026",
+    };
     setUserReviews(prev => ({ ...prev, [productId]: [...(prev[productId] || []), rev] }));
-    setReviewDraft({ rating: 0, text: "", author: "", height: "" });
+    setReviewDraft({ rating: 0, text: "", author: "", height: "", sizePurchased: "", fitRating: "True length" });
     setShowReviewForm(false);
     setHoverStar(0);
     toast("✦ Review submitted — thank you!");
@@ -295,7 +371,7 @@ export default function Home() {
               {searchResults.length === 0
                 ? <div style={{ fontFamily: "var(--font-d)", fontStyle: "italic", fontSize: "20px", color: "var(--text-dim)", padding: "20px 0" }}>No pieces found — try a category or style</div>
                 : searchResults.map((p, i) => (
-                  <div key={p.id} className="search-result" onClick={() => { setSearchOpen(false); setSearchQuery(""); setQuickView(p); setSelSize(null); setSelColor(null); trackView(p); }}>
+                  <div key={p.id} className="search-result" onClick={() => { window.location.href = `/products/${p.slug}`; }}>
                     <div className="search-result-img"><ProductVisual product={p} index={p.id - 1} /></div>
                     <div style={{ flex: 1 }}>
                       <div className="search-result-name">{p.name}</div>
@@ -436,7 +512,18 @@ export default function Home() {
         onSubmitReview={submitReview}
         hoverStar={hoverStar}
         onHoverStar={setHoverStar}
+        fitProfile={fitProfile}
         fmt={fmt}
+      />
+
+      <MyFitPanel
+        isOpen={fitOpen}
+        profile={fitProfile}
+        draft={fitDraft}
+        onDraftChange={setFitDraft}
+        onSave={saveFitProfile}
+        onClear={clearFitProfile}
+        onClose={() => setFitOpen(false)}
       />
 
       {/* NAV */}
@@ -446,6 +533,7 @@ export default function Home() {
         onToggleDark={() => setDark(d => !d)}
         onSearchOpen={() => setSearchOpen(true)}
         onQuizOpen={() => { resetQuiz(); setQuizOpen(true); }}
+        onFitOpen={() => setFitOpen(true)}
         onWishlistOpen={() => setWishlistOpen(true)}
         onCartOpen={() => setCartOpen(true)}
         wishlistCount={wishlist.length}
@@ -467,6 +555,40 @@ export default function Home() {
         </div>
       </div>
 
+      <section className="sec" id="why-tall-first" style={{ background: "var(--black)" }}>
+        <div className="sec-head au">
+          <div className="sec-lbl">Why Tall-First?</div>
+          <h2 className="sec-ttl">The pattern starts<br/><em>where you are</em></h2>
+        </div>
+        <div className="identity-grid">
+          {[
+            ["173 cm+ baseline", "We do not stretch standard sizing upward. Every block begins with tall proportions."],
+            ["Length is data", "Inseam, torso, sleeve, and silhouette notes are visible before you commit."],
+            ["Fit without apology", "No ankle gap, no accidental crop, no sleeves pretending three-quarter was the plan."],
+          ].map(([title, body]) => (
+            <div key={title} className="identity-card">
+              <div className="fi-ttl">{title}</div>
+              <div className="fi-desc">{body}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="sec" id="fit-promise" style={{ background: "var(--charcoal)" }}>
+        <div className="fit-promise">
+          <div>
+            <div className="sec-lbl">Fit Promise</div>
+            <h2 className="sec-ttl">Length confidence,<br/><em>built in</em></h2>
+          </div>
+          <div>
+            <p className="mi-desc">If the promised length is wrong, returns are free. Your My Fit profile helps surface the pieces most likely to work for your height, inseam, and usual fit issue.</p>
+            <button className="btn-p" style={{ marginTop: "28px" }} onClick={() => setFitOpen(true)}>
+              {fitProfile ? "Edit My Fit" : "Create My Fit"}
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* COLLECTIONS */}
       <Collections collections={COLLECTIONS} />
 
@@ -478,11 +600,18 @@ export default function Home() {
         </div>
         <div className="filter-bar">
           {CATEGORIES.map(c => (
-            <button key={c} className={`fb${activeCategory === c ? " act" : ""}`} onClick={() => setActiveCategory(c)}>{c}</button>
+            <button key={c.slug} className={`fb${activeCategory === c.name ? " act" : ""}`} onClick={() => setActiveCategory(c.name)}>{c.name}</button>
           ))}
           <select className="sort-sel" value={activeSort} onChange={e => setActiveSort(e.target.value)}>
             {SORT_OPTIONS.map(o => <option key={o}>{o}</option>)}
           </select>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", margin: "-24px 0 36px" }}>
+          {CATEGORIES.filter(c => c.slug !== "all").map(c => (
+            <a key={c.slug} href={`/categories/${c.slug}`} style={{ fontSize: "9px", letterSpacing: ".14em", textTransform: "uppercase", color: "var(--text-dim)", textDecoration: "none" }}>
+              / {c.name}
+            </a>
+          ))}
         </div>
         {filtered.length === 0
           ? <div style={{ textAlign: "center", padding: "80px 0", fontFamily: "var(--font-d)", fontSize: "20px", fontStyle: "italic", color: "var(--text-dim)" }}>No pieces in this category yet</div>
@@ -497,6 +626,7 @@ export default function Home() {
                 onAddToCart={addToCart}
                 onQuickView={(p) => { setQuickView(p); setSelSize(null); setSelColor(null); trackView(p); }}
                 allReviews={allReviews}
+                fitMessage={getFitMessage(p, fitProfile)}
               />
             ))}
           </div>
@@ -540,6 +670,24 @@ export default function Home() {
 
       {/* LOOKBOOK */}
       <Lookbook lookbook={LOOKBOOK} />
+
+      <section className="sec" style={{ background: "var(--black)" }}>
+        <div className="sec-head au">
+          <div className="sec-lbl">Tall Styling Notes</div>
+          <h2 className="sec-ttl">Proportion cues<br/><em>by piece</em></h2>
+        </div>
+        <div className="identity-grid">
+          {PRODUCTS.slice(0, 3).map(product => (
+            <a key={product.id} href={`/products/${product.slug}`} className="identity-card" style={{ color: "inherit", textDecoration: "none" }}>
+              <div className="fi-ttl">{product.name}</div>
+              <div className="fit-tags" style={{ marginTop: "14px" }}>
+                {product.tallFitTags.slice(0, 2).map(tag => <span key={tag}>{tag}</span>)}
+              </div>
+              <div className="fi-desc">{getFitMessage(product, fitProfile)}</div>
+            </a>
+          ))}
+        </div>
+      </section>
 
       {/* FEATURE STRIP */}
       <div className="fs">
